@@ -1,15 +1,13 @@
 import SwiftUI
 
 struct ContentView: View {
-    @Environment(\.dismiss) private var dismiss
-
-    var onRegister: () -> Void = {}
+    @State private var showsUnavailableAlert = false
 
     var body: some View {
         VStack(spacing: 0) {
             HStack {
                 Spacer()
-                CloseButton(action: { dismiss() })
+                CloseButton(action: { showsUnavailableAlert = true })
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 8)
@@ -18,7 +16,7 @@ struct ContentView: View {
                 ScrollView {
                     WelcomeContent(
                         availableHeight: max(0, geometry.size.height - 32),
-                        onRegister: onRegister
+                        onRegister: { showsUnavailableAlert = true }
                     )
                     .frame(maxWidth: 1_000)
                     .frame(maxWidth: .infinity)
@@ -36,6 +34,11 @@ struct ContentView: View {
             .ignoresSafeArea()
         }
         .preferredColorScheme(.light)
+        .alert("この機能は現在ご利用いただけません", isPresented: $showsUnavailableAlert) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("今後のアップデートをお楽しみに！")
+        }
     }
 }
 
