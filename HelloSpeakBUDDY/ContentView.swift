@@ -86,12 +86,31 @@ private struct WelcomeContent: View {
 }
 
 private struct GrowthGraph: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hasAppeared = false
+
     var body: some View {
         HStack(alignment: .bottom, spacing: 26) {
-            GrowthBar(label: "現在", height: 66)
-            GrowthBar(label: "3ヶ月", height: 100)
-            GrowthBar(label: "1年", height: 220)
-            GrowthBar(label: "2年", height: 300)
+            GrowthBar(label: "現在", height: 66, isVisible: hasAppeared)
+            GrowthBar(label: "3ヶ月", height: 100, isVisible: hasAppeared)
+            GrowthBar(label: "1年", height: 220, isVisible: hasAppeared)
+            GrowthBar(label: "2年", height: 300, isVisible: hasAppeared)
+        }
+        .task {
+            guard !hasAppeared else { return }
+            if reduceMotion {
+                hasAppeared = true
+                return
+            }
+
+            do {
+                try await Task.sleep(for: .milliseconds(800))
+                withAnimation(.easeInOut(duration: 1.0)) {
+                    hasAppeared = true
+                }
+            } catch {
+                // SwiftUI cancels this task when the screen disappears.
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("英語力の成長。現在、3ヶ月、1年、2年の順にレベルアップ")
@@ -101,6 +120,7 @@ private struct GrowthGraph: View {
 private struct GrowthBar: View {
     let label: LocalizedStringKey
     let height: CGFloat
+    let isVisible: Bool
 
     var body: some View {
         VStack(spacing: 8) {
@@ -115,7 +135,7 @@ private struct GrowthBar: View {
                         endPoint: .bottom
                     )
                 )
-                .frame(width: 48, height: height)
+                .frame(width: 48, height: isVisible ? height : 0)
                 .frame(height: 300, alignment: .bottom)
 
             Text(label)
