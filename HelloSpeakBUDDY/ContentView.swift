@@ -6,82 +6,188 @@ struct ContentView: View {
     var onRegister: () -> Void = {}
 
     var body: some View {
-        GeometryReader { geometry in
-            let scale = min(geometry.size.width / 393, geometry.size.height / 820)
+        VStack(spacing: 0) {
+            HStack {
+                Spacer()
+                CloseButton(action: { dismiss() })
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 8)
 
-            ZStack {
-                LinearGradient(
-                    colors: [Color(red: 0.86, green: 0.84, blue: 1), .white],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-
-                WelcomeContent(onClose: { dismiss() }, onRegister: onRegister)
-                    .frame(width: 393, height: 820)
-                    .scaleEffect(scale)
-                    .frame(width: geometry.size.width, height: geometry.size.height)
+            GeometryReader { geometry in
+                ScrollView {
+                    WelcomeContent(
+                        availableHeight: max(0, geometry.size.height - 32),
+                        onRegister: onRegister
+                    )
+                    .frame(maxWidth: 1_000)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: geometry.size.height)
+                }
+                .scrollBounceBehavior(.basedOnSize)
             }
         }
-        .ignoresSafeArea()
+        .background {
+            LinearGradient(
+                colors: [Color(red: 0.86, green: 0.84, blue: 1), .white],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .ignoresSafeArea()
+        }
         .preferredColorScheme(.light)
     }
 }
 
+private struct CloseButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.system(size: 19, weight: .bold))
+                .foregroundStyle(Color.welcomeInk)
+                .frame(width: 38, height: 38)
+                .background(.white, in: Circle())
+                .shadow(color: .black.opacity(0.15), radius: 5, y: 3)
+                .frame(width: 44, height: 44)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("閉じる")
+    }
+}
+
 private struct WelcomeContent: View {
-    let onClose: () -> Void
+    let availableHeight: CGFloat
     let onRegister: () -> Void
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            Button(action: onClose) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 19, weight: .bold))
-                    .foregroundStyle(Color.welcomeInk)
-                    .frame(width: 38, height: 38)
-                    .background(.white, in: Circle())
-                    .shadow(color: .black.opacity(0.15), radius: 5, y: 3)
-                    .frame(width: 44, height: 44)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("閉じる")
-            .position(x: 352, y: 74)
-
+        WelcomeLayout(availableHeight: availableHeight) {
             Text("Hello\nSpeakBUDDY")
                 .font(.system(size: 36, weight: .bold))
                 .multilineTextAlignment(.center)
                 .lineSpacing(4)
                 .foregroundStyle(Color.welcomeInk)
-                .frame(width: 360, height: 100)
-                .position(x: 196.5, y: 151)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
 
-            GrowthGraph()
-                .frame(width: 270, height: 325)
-                .position(x: 196.5, y: 444.5)
-
-            Image("protty")
-                .resizable()
-                .scaledToFit()
-                .frame(width: 170, height: 158)
-                .position(x: 125, y: 312)
-                .accessibilityHidden(true)
+            GrowthIllustration()
 
             WelcomeMessage()
-                .position(x: 196.5, y: 674)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .center)
 
-            Button(action: onRegister) {
-                Text("プランに登録する")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 54)
-                    .background(Color(red: 0.21, green: 0.64, blue: 1), in: Capsule())
-                    .overlay(Capsule().stroke(.white, lineWidth: 1.5))
-                    .shadow(color: .black.opacity(0.2), radius: 4, y: 3)
-            }
-            .buttonStyle(.plain)
-            .frame(width: 350)
-            .position(x: 196.5, y: 765)
+            RegistrationButton(action: onRegister)
         }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 16)
+    }
+}
+
+// One layout keeps the same graph identity when the window changes width.
+private struct WelcomeLayout: Layout {
+    let availableHeight: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = max(0, proposal.width ?? 353)
+        let frames = frames(width: width, subviews: subviews)
+        return CGSize(width: width, height: frames.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let frames = frames(width: bounds.width, subviews: subviews)
+        for (subview, frame) in zip(subviews, frames) {
+            subview.place(
+                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(frame.size)
+            )
+        }
+    }
+
+    private func frames(width: CGFloat, subviews: Subviews) -> [CGRect] {
+        guard subviews.count == 4 else { return [] }
+        let isWide = width >= 680 || (width >= 500 && width > availableHeight)
+        let columnWidth = isWide ? (width - 48) / 2 : width
+        let textWidth = min(columnWidth, 350)
+        let titleHeight = subviews[0].sizeThatFits(ProposedViewSize(width: textWidth, height: nil)).height
+        let messageHeight = subviews[2].sizeThatFits(ProposedViewSize(width: textWidth, height: nil)).height
+        let buttonHeight = subviews[3].sizeThatFits(ProposedViewSize(width: textWidth, height: nil)).height
+        let fixedHeight = titleHeight + messageHeight + buttonHeight
+        let idealIllustrationHeight = min(columnWidth, isWide ? 420 : 353) * 370 / 353
+        // Preserve readable text and controls; reduce artwork and gaps to fit the viewport.
+        let gap = isWide ? min(32, max(12, (availableHeight - fixedHeight) / 2)) :
+            min(28, max(12, (availableHeight - fixedHeight - 200) / 3))
+        let illustrationBudget = isWide ? availableHeight : availableHeight - fixedHeight - gap * 3
+        let illustrationHeight = min(idealIllustrationHeight, max(160, illustrationBudget))
+        let illustrationWidth = illustrationHeight * 353 / 370
+
+        if isWide {
+            let textHeight = fixedHeight + gap * 2
+            let height = max(textHeight, illustrationHeight)
+            let x = (columnWidth - textWidth) / 2
+            let y = (height - textHeight) / 2
+            return [
+                CGRect(x: x, y: y, width: textWidth, height: titleHeight),
+                CGRect(x: columnWidth + 48 + (columnWidth - illustrationWidth) / 2,
+                       y: (height - illustrationHeight) / 2,
+                       width: illustrationWidth, height: illustrationHeight),
+                CGRect(x: x, y: y + titleHeight + gap, width: textWidth, height: messageHeight),
+                CGRect(x: x, y: y + textHeight - buttonHeight, width: textWidth, height: buttonHeight)
+            ]
+        }
+
+        let graphY = titleHeight + gap
+        let messageY = graphY + illustrationHeight + gap
+        return [
+            CGRect(x: (width - textWidth) / 2, y: 0, width: textWidth, height: titleHeight),
+            CGRect(x: (width - illustrationWidth) / 2, y: graphY,
+                   width: illustrationWidth, height: illustrationHeight),
+            CGRect(x: (width - textWidth) / 2, y: messageY, width: textWidth, height: messageHeight),
+            CGRect(x: (width - textWidth) / 2, y: messageY + messageHeight + gap,
+                   width: textWidth, height: buttonHeight)
+        ]
+    }
+}
+
+private struct GrowthIllustration: View {
+    var body: some View {
+        GeometryReader { geometry in
+            let scale = geometry.size.width / 353
+            ZStack(alignment: .topLeading) {
+                GrowthGraph()
+                    .frame(width: 270, height: 325)
+                    .offset(x: 41.5, y: 45)
+
+                Image("protty")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 170, height: 158)
+                    .offset(x: 20, y: 0)
+                    .accessibilityHidden(true)
+            }
+            .frame(width: 353, height: 370, alignment: .topLeading)
+            .scaleEffect(scale, anchor: .topLeading)
+        }
+    }
+}
+
+private struct RegistrationButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text("プランに登録する")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 17)
+                .background(Color(red: 0.21, green: 0.64, blue: 1), in: Capsule())
+                .overlay(Capsule().stroke(.white, lineWidth: 1.5))
+                .shadow(color: .black.opacity(0.2), radius: 4, y: 3)
+        }
+        .buttonStyle(.plain)
     }
 }
 
