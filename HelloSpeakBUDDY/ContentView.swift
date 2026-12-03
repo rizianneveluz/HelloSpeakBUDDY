@@ -99,7 +99,7 @@ private struct WelcomeContent: View {
 }
 
 // One layout keeps the same graph identity when the window changes width.
-private struct WelcomeLayout: Layout {
+struct WelcomeLayout: Layout {
     let availableHeight: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -121,12 +121,24 @@ private struct WelcomeLayout: Layout {
 
     private func frames(width: CGFloat, subviews: Subviews) -> [CGRect] {
         guard subviews.count == 4 else { return [] }
-        let isWide = width >= 680 || (width >= 500 && width > availableHeight)
+        let textWidth = min(usesColumns(width: width) ? (width - 48) / 2 : width, 350)
+        return frames(
+            width: width,
+            titleHeight: subviews[0].sizeThatFits(ProposedViewSize(width: textWidth, height: nil)).height,
+            messageHeight: subviews[2].sizeThatFits(ProposedViewSize(width: textWidth, height: nil)).height,
+            buttonHeight: subviews[3].sizeThatFits(ProposedViewSize(width: textWidth, height: nil)).height
+        )
+    }
+
+    private func usesColumns(width: CGFloat) -> Bool {
+        width >= 680 || (width >= 500 && width > availableHeight)
+    }
+
+    // Accept measured sizes so geometry can be verified independently of rendering.
+    func frames(width: CGFloat, titleHeight: CGFloat, messageHeight: CGFloat, buttonHeight: CGFloat) -> [CGRect] {
+        let isWide = usesColumns(width: width)
         let columnWidth = isWide ? (width - 48) / 2 : width
         let textWidth = min(columnWidth, 350)
-        let titleHeight = subviews[0].sizeThatFits(ProposedViewSize(width: textWidth, height: nil)).height
-        let messageHeight = subviews[2].sizeThatFits(ProposedViewSize(width: textWidth, height: nil)).height
-        let buttonHeight = subviews[3].sizeThatFits(ProposedViewSize(width: textWidth, height: nil)).height
         let fixedHeight = titleHeight + messageHeight + buttonHeight
         let idealIllustrationHeight = min(columnWidth, isWide ? 420 : 353) * 370 / 353
         // Preserve readable text and controls; reduce artwork and gaps to fit the viewport.
@@ -235,6 +247,7 @@ private struct GrowthGraph: View {
             }
         }
         .accessibilityElement(children: .ignore)
+        .accessibilityIdentifier("growthGraph")
         .accessibilityLabel("英語力の成長。現在、3ヶ月、1年、2年の順にレベルアップ")
     }
 }
