@@ -2,12 +2,18 @@ import SwiftUI
 
 struct ContentView: View {
     @State private var showsUnavailableAlert = false
+    @State private var animationID = UUID()
 
     var body: some View {
         VStack(spacing: 0) {
             HStack {
                 Spacer()
-                CloseButton(action: { showsUnavailableAlert = true })
+                HeaderButton(symbol: "arrow.clockwise", label: "アニメーションを再生") {
+                    animationID = UUID()
+                }
+                HeaderButton(symbol: "xmark", label: "閉じる") {
+                    showsUnavailableAlert = true
+                }
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 8)
@@ -16,6 +22,7 @@ struct ContentView: View {
                 ScrollView {
                     WelcomeContent(
                         availableHeight: max(0, geometry.size.height - 32),
+                        animationID: animationID,
                         onRegister: { showsUnavailableAlert = true }
                     )
                     .frame(maxWidth: 1_000)
@@ -42,12 +49,14 @@ struct ContentView: View {
     }
 }
 
-private struct CloseButton: View {
+private struct HeaderButton: View {
+    let symbol: String
+    let label: LocalizedStringKey
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "xmark")
+            Image(systemName: symbol)
                 .font(.system(size: 19, weight: .bold))
                 .foregroundStyle(Color.welcomeInk)
                 .frame(width: 38, height: 38)
@@ -56,12 +65,13 @@ private struct CloseButton: View {
                 .frame(width: 44, height: 44)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("閉じる")
+        .accessibilityLabel(label)
     }
 }
 
 private struct WelcomeContent: View {
     let availableHeight: CGFloat
+    let animationID: UUID
     let onRegister: () -> Void
 
     var body: some View {
@@ -74,7 +84,7 @@ private struct WelcomeContent: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity)
 
-            GrowthIllustration()
+            GrowthIllustration(animationID: animationID)
 
             WelcomeMessage()
                 .multilineTextAlignment(.center)
@@ -155,11 +165,14 @@ private struct WelcomeLayout: Layout {
 }
 
 private struct GrowthIllustration: View {
+    let animationID: UUID
+
     var body: some View {
         GeometryReader { geometry in
             let scale = geometry.size.width / 353
             ZStack(alignment: .topLeading) {
                 GrowthGraph()
+                    .id(animationID)
                     .frame(width: 270, height: 325)
                     .offset(x: 41.5, y: 45)
 
